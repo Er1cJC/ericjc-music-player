@@ -58,6 +58,58 @@ function toggleAdminSort(key: AdminSortKey) {
   else { sortKey.value = key; sortDirection.value = 'asc'; }
 }
 
+// —— 歌曲管理：批量选择与批量删除 ——
+const selectedIds = ref<Set<number>>(new Set());
+const batchDeleting = ref(false);
+
+const selectedCount = computed(() => selectedIds.value.size);
+/** 当前筛选结果是否已全选 */
+const allSelected = computed(() =>
+  songsFiltered.value.length > 0 && songsFiltered.value.every((song) => selectedIds.value.has(song.id))
+);
+
+function toggleSongSelect(id: number) {
+  const next = new Set(selectedIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  selectedIds.value = next;
+}
+
+function toggleSelectAll() {
+  if (allSelected.value) {
+    selectedIds.value = new Set();
+  } else {
+    selectedIds.value = new Set(songsFiltered.value.map((song) => song.id));
+  }
+}
+
+async function deleteSelectedSongs() {
+  if (!selectedIds.value.size || batchDeleting.value) return;
+  const ids = Array.from(selectedIds.value);
+  if (!confirm(`确定删除选中的 ${ids.length} 首歌吗？\n删除后歌曲文件（含两档音质与 K歌轨）、收藏、播放历史、歌单引用将一并清除。`)) {
+    return;
+  }
+  batchDeleting.value = true;
+  msg.value = '';
+  try {
+    const response = await fetch('/api/admin/songs/batch-delete', {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({ ids })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || '批量删除失败');
+    selectedIds.value = new Set();
+    ids.forEach((id) => emit('song-deleted', id));
+    emit('songs-changed');
+    msg.value = `已删除 ${data.deleted ?? ids.length} 首歌曲`;
+  } catch (error) {
+    msg.value = error instanceof Error ? error.message : '批量删除失败';
+  } finally {
+    batchDeleting.value = false;
+  }
+}
+
 // —— 批量导入 ——
 const batchItems = ref<BatchSongItem[]>([]);
 const batchProgress = ref('');
@@ -715,15 +767,26 @@ onBeforeUnmount(() => { releaseBatchCoverPreviews(); stopAudioPolling(); });
     <section v-if="tab === 'songs'" class="song-table admin-song-table">
       <div class="admin-song-toolbar">
         <label class="admin-song-search"><Search :size="17" /><input v-model="keyword" type="search" placeholder="搜索歌曲标题、作者或专辑" /></label>
-        <div class="admin-sort-summary"><span>{{ songsFiltered.length }} 首歌曲</span><span class="sort-order-hint">中文 → 英文 → 符号</span><label class="admin-sort-select"><span>排序</span><select v-model="sortKey"><option value="imported">导入顺序</option><option value="title">歌曲名</option><option value="artist">作者</option><option value="album">专辑</option></select></label><button class="sort-direction" type="button" :disabled="sortKey === 'imported'" @click="toggleAdminSort(sortKey)">{{ sortDirection === 'asc' ? '升序' : '降序' }}</button></div>
+        <div class="admin-sort-summary">
+          <span>{{ songsFiltered.length }} 首歌曲</span>
+          <span class="sort-order-hint">中文 → 英文 → 符号</span>
+          <label class="admin-sort-select"><span>排序</span><select v-model="sortKey"><option value="imported">导入顺序</option><option value="title">歌曲名</option><option value="artist">作者</option><option value="album">专辑</option></select></label>
+          <button class="sort-direction" type="button" :disabled="sortKey === 'imported'" @click="toggleAdminSort(sortKey)">{{ sortDirection === 'asc' ? '升序' : '降序' }}</button>
+          <span v-if="selectedCount" class="admin-selected-count">已选 {{ selectedCount }} 首</span>
+          <button v-if="selectedCount" class="danger-action" type="button" :disabled="batchDeleting" @click="deleteSelectedSongs">
+            <Trash2 :size="15" />{{ batchDeleting ? '删除中…' : '批量删除' }}
+          </button>
+        </div>
       </div>
       <div class="song-row header-row admin-song-grid">
+        <span class="row-check"><input type="checkbox" :checked="allSelected" :disabled="!songsFiltered.length" aria-label="全选" @change="toggleSelectAll" /></span>
         <button class="sort-heading" type="button" @click="toggleAdminSort('title')">歌曲 <span v-if="sortKey === 'title'">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span></button>
         <button class="sort-heading" type="button" @click="toggleAdminSort('artist')">作者 <span v-if="sortKey === 'artist'">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span></button>
         <button class="sort-heading admin-album" type="button" @click="toggleAdminSort('album')">专辑 <span v-if="sortKey === 'album'">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span></button>
         <span>时长</span><span>操作</span>
       </div>
-      <div v-for="song in songsFiltered" :key="song.id" class="song-row admin-song-row admin-song-grid">
+      <div v-for="song in songsFiltered" :key="song.id" class="song-row admin-song-row admin-song-grid" :class="{ 'row-selected': selectedIds.has(song.id) }">
+        <span class="row-check"><input type="checkbox" :checked="selectedIds.has(song.id)" aria-label="选择歌曲" @change="toggleSongSelect(song.id)" @click.stop /></span>
         <span class="song-cell">
           <span class="cover-small" :style="{ background: song.color }"><img :src="song.coverUrl" :alt="song.title" @load="markCoverLoaded" @error="hideBrokenImage" /><span>{{ song.cover }}</span></span>
           <span><strong>{{ song.title }}</strong></span>

@@ -876,7 +876,7 @@ h1 {
   }
 
   .admin-song-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(92px, 0.8fr) 60px 88px;
+    grid-template-columns: 36px minmax(0, 1fr) minmax(92px, 0.8fr) 60px 88px;
   }
 
   .admin-song-grid .admin-album {
@@ -1309,7 +1309,61 @@ h1 {
 }
 
 .admin-song-grid {
-  grid-template-columns: minmax(220px, 1.7fr) minmax(140px, 1fr) minmax(140px, 1fr) 70px 96px;
+  grid-template-columns: 36px minmax(220px, 1.7fr) minmax(140px, 1fr) minmax(140px, 1fr) 70px 96px;
+}
+
+/* 批量选择复选框列 */
+.row-check {
+  display: grid;
+  place-items: center;
+}
+
+.row-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #e11d48;
+  cursor: pointer;
+}
+
+.row-check input:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.admin-song-row.row-selected {
+  background: rgba(225, 29, 72, 0.07);
+}
+
+.admin-selected-count {
+  color: #e11d48;
+  font-weight: 700;
+}
+
+.danger-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(185, 28, 28, 0.4);
+  border-radius: 8px;
+  background: rgba(185, 28, 28, 0.08);
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.danger-action:hover {
+  background: rgba(185, 28, 28, 0.16);
+  border-color: rgba(185, 28, 28, 0.6);
+}
+
+.danger-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .sort-heading {
@@ -3360,4 +3414,27 @@ h1 {
 
 [data-theme='dark'] .batch-status {
   color: #fda4af;
+}
+/* —— 深色模式：批量选择与批量删除 —— */
+[data-theme='dark'] .admin-song-row.row-selected {
+  background: rgba(225, 29, 72, 0.18);
+}
+
+[data-theme='dark'] .admin-selected-count {
+  color: #f43f5e;
+}
+
+[data-theme='dark'] .danger-action {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(225, 29, 72, 0.16);
+  color: #f87171;
+}
+
+[data-theme='dark'] .danger-action:hover {
+  background: rgba(225, 29, 72, 0.26);
+  border-color: rgba(248, 113, 113, 0.7);
+}
+
+[data-theme='dark'] .row-check input {
+  accent-color: #f43f5e;
 }

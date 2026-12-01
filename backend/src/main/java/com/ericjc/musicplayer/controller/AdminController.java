@@ -175,6 +175,47 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("success", true));
     }
 
+    /** 批量删除歌曲：逐首清理收藏/历史/歌单引用与全部媒体文件。 */
+    @PostMapping("/songs/batch-delete")
+    @Transactional
+    public ResponseEntity<?> deleteSongs(@AuthenticationPrincipal User admin, @RequestBody BatchDeleteBody body) {
+        if (!admin.isAdmin()) return forbidden();
+        if (body == null || body.ids == null || body.ids.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "未选择歌曲"));
+        }
+        if (body.ids.size() > 500) {
+            return ResponseEntity.badRequest().body(Map.of("error", "单次最多删除 500 首"));
+        }
+
+        int deleted = 0;
+        int missing = 0;
+        for (Long id : body.ids) {
+            if (id == null) continue;
+            Song song = songRepository.findById(id).orElse(null);
+            if (song == null) {
+                missing++;
+                continue;
+            }
+            favoriteRepository.deleteBySongId(id);
+            playHistoryRepository.deleteBySongId(id);
+            playlistItemRepository.deleteBySongId(id);
+            fileUploadService.deleteFile(song.getCoverUrl());
+            fileUploadService.deleteFile(song.getAudioUrl());
+            fileUploadService.deleteFile(song.getLyricUrl());
+            fileUploadService.deleteFile(song.getAudioUrlMp3());
+            fileUploadService.deleteFile(song.getAudioUrlFlac());
+            fileUploadService.deleteFile(song.getVocalsUrl());
+            fileUploadService.deleteFile(song.getInstrumentalUrl());
+            songRepository.deleteById(id);
+            deleted++;
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("deleted", deleted);
+        result.put("missing", missing);
+        return ResponseEntity.ok(result);
+    }
+
     /** 删除一首歌衍生出的音质档位与 K 歌轨文件并清空引用。 */
     private void deleteDerivedAudio(Song song) {
         fileUploadService.deleteFile(song.getAudioUrlMp3());
@@ -354,5 +395,9 @@ public class AdminController {
 
     static class BatchSongBody {
         public List<SongBody> songs;
+    }
+
+    static class BatchDeleteBody {
+        public List<Long> ids;
     }
 }

@@ -220,6 +220,9 @@ h1 {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* 图片在上层：加载成功即覆盖占位字母；加载失败时由 @error 隐藏，
+     不再依赖 load 事件（浏览器缓存命中时 load 可能不触发） */
+  z-index: 1;
 }
 
 .cover-large img[src=""],
@@ -230,7 +233,7 @@ h1 {
 .cover-large span,
 .cover-small span {
   position: relative;
-  z-index: 1;
+  z-index: 0;
 }
 
 .cover-large.has-image span,
@@ -2690,9 +2693,10 @@ h1 {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  z-index: 1;
 }
 
-.home-now-cover span { position: relative; z-index: 1; font-size: 20px; }
+.home-now-cover span { position: relative; z-index: 0; font-size: 20px; }
 .home-now-cover.has-image span { display: none; }
 
 .home-now-info { flex: 1; min-width: 0; }
@@ -2795,9 +2799,10 @@ h1 {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  z-index: 1;
 }
 
-.home-card-fallback { position: relative; z-index: 1; font-size: 22px; }
+.home-card-fallback { position: relative; z-index: 0; font-size: 22px; }
 .home-card-cover.has-image .home-card-fallback { display: none; }
 
 .home-card-play {
@@ -2815,6 +2820,7 @@ h1 {
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 2;
 }
 
 .home-song-card:hover .home-card-play {

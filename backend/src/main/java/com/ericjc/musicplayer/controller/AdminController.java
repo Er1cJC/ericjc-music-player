@@ -93,11 +93,24 @@ public class AdminController {
 
         Song song = new Song(body.title, body.artist, body.album,
                 body.duration != null ? body.duration : 0,
-                body.coverUrl, body.audioUrl, body.lyricUrl);
+                resolveAlbumCover(body.album, body.coverUrl), body.audioUrl, body.lyricUrl);
         song.setKaraokeStatus(AudioProcessService.KARAOKE_PENDING);
         song = songRepository.save(song);
         audioProcessService.submit(song.getId());
         return ResponseEntity.ok(Map.of("id", song.getId()));
+    }
+
+    /** 封面按专辑复用：未传封面时取该专辑已有的封面，保证同一专辑封面统一。 */
+    private String resolveAlbumCover(String album, String coverUrl) {
+        if (coverUrl != null && !coverUrl.isBlank()) {
+            return coverUrl;
+        }
+        if (album == null || album.isBlank()) {
+            return coverUrl;
+        }
+        return songRepository.findFirstByAlbumAndCoverUrlIsNotNullOrderByIdAsc(album)
+                .map(Song::getCoverUrl)
+                .orElse(null);
     }
 
     @PutMapping("/songs/{id}")
@@ -259,6 +272,8 @@ public class AdminController {
         List<Song> validSongs = new ArrayList<>();
         List<Integer> validIndexes = new ArrayList<>();
         Map<Integer, String> errors = new HashMap<>();
+        // 同一批导入里，先创建的专辑封面可供后创建的歌曲复用
+        Map<String, String> batchAlbumCovers = new HashMap<>();
         for (int i = 0; i < body.songs.size(); i++) {
             SongBody songBody = body.songs.get(i);
             String error = validateBatchSong(songBody);
@@ -266,11 +281,24 @@ public class AdminController {
                 errors.put(i, error);
                 continue;
             }
+            String album = songBody.album.trim();
+            String coverUrl = songBody.coverUrl;
+            if (coverUrl == null || coverUrl.isBlank()) {
+                coverUrl = batchAlbumCovers.containsKey(album)
+                        ? batchAlbumCovers.get(album)
+                        : resolveAlbumCover(album, null);
+                if (coverUrl != null) {
+                    batchAlbumCovers.put(album, coverUrl);
+                }
+            } else {
+                batchAlbumCovers.put(album, coverUrl);
+            }
+
             validIndexes.add(i);
             Song song = new Song(
-                    songBody.title.trim(), songBody.artist.trim(), songBody.album.trim(),
+                    songBody.title.trim(), songBody.artist.trim(), album,
                     songBody.duration != null ? songBody.duration : 0,
-                    songBody.coverUrl, songBody.audioUrl.trim(), songBody.lyricUrl);
+                    coverUrl, songBody.audioUrl.trim(), songBody.lyricUrl);
             song.setKaraokeStatus(AudioProcessService.KARAOKE_PENDING);
             validSongs.add(song);
         }

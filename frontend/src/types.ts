@@ -56,6 +56,9 @@ export type AuthUser = { userId: number; username: string; role: string; nicknam
 
 export type AdminUser = { id: number; username: string; role: string; createdAt: string };
 
+/** 专辑维度信息：封面按专辑名复用 */
+export type AlbumSummary = { album: string; coverUrl: string | null; songCount: number };
+
 export type BatchSongItem = {
   file: File;
   title: string;

@@ -33,6 +33,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/api/branding").permitAll()
                 .requestMatchers("/api/songs").permitAll()
+                .requestMatchers("/api/albums").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
                 .requestMatchers("/error").permitAll()
                 // 管理接口在框架层强制要求 ADMIN 角色，

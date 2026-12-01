@@ -11,7 +11,7 @@ import { parseBlob } from 'music-metadata';
 import { Files, Image as ImageIcon, Music2, Save, Search, Settings, Sparkles, Trash2, Upload, X } from '@lucide/vue';
 import ImageCropper from './ImageCropper.vue';
 import { compareAdminText, formatFileSize, formatTime, getSongColor } from '../utils';
-import type { AdminSortKey, AdminUser, BatchSongItem, Song } from '../types';
+import type { AdminSortKey, AdminUser, AlbumSummary, BatchSongItem, Song } from '../types';
 
 type AdminTab = 'songs' | 'users' | 'upload' | 'batch' | 'branding' | 'audio';
 
@@ -305,8 +305,23 @@ async function deleteSongItem(s: Song) {
   saving.value = false;
 }
 
-// —— 上传歌曲 ——
-function handleCoverSelect(e: Event) {
+// —— 专辑封面复用：同一专辑共用一张封面 ——
+const albumCovers = ref<Record<string, string>>({});
+
+async function loadAlbumCovers() {
+  try {
+    const response = await fetch('/api/albums');
+    if (!response.ok) return;
+    const albums = (await response.json()) as AlbumSummary[];
+    const map: Record<string, string> = {};
+    for (const item of albums) {
+      if (item.coverUrl) map[item.album] = item.coverUrl;
+    }
+    albumCovers.value = map;
+  } catch {}
+}
+
+async function handleCoverSelect(e: Event) {
   const input = e.target as HTMLInputElement;
   if (input.files?.[0]) {
     uploadCoverFile.value = input.files[0];
@@ -322,6 +337,8 @@ async function handleAudioSelect(e: Event) {
   uploadMetadataHint.value = '';
 
   let matched = 0;
+  let embeddedCover: File | null = null;
+  let embeddedPreview = '';
   try {
     const metadata = await parseBlob(file);
     const { common, format } = metadata;
@@ -332,11 +349,23 @@ async function handleAudioSelect(e: Event) {
     if (!uploadCoverFile.value && common.picture && common.picture.length > 0) {
       const pic = common.picture[0];
       const blob = new Blob([pic.data as unknown as BlobPart], { type: pic.type || 'image/jpeg' });
-      uploadCoverFile.value = new File([blob], 'cover.' + (pic.type?.split('/')[1] || 'jpg'), { type: pic.type });
-      uploadCoverPreview.value = URL.createObjectURL(blob);
-      matched++;
+      embeddedCover = new File([blob], 'cover.' + (pic.type?.split('/')[1] || 'jpg'), { type: pic.type });
+      embeddedPreview = URL.createObjectURL(blob);
     }
   } catch (err) { console.error('music-metadata 解析失败:', err); }
+
+  // 专辑封面优先：该专辑在曲库中已有封面时直接套用（同专辑封面统一，免去重复上传）
+  const albumCover = uploadAlbum.value ? albumCovers.value[uploadAlbum.value] : '';
+  if (!uploadCoverFile.value && albumCover) {
+    uploadCoverPreview.value = albumCover;
+    uploadMetadataHint.value = `该专辑已有封面，已自动套用${matched > 0 ? `（${matched} 项信息来自文件）` : ''}`;
+  } else if (!uploadCoverFile.value && embeddedCover) {
+    uploadCoverFile.value = embeddedCover;
+    uploadCoverPreview.value = embeddedPreview;
+    uploadMetadataHint.value = `已从文件中读取 ${matched + 1} 项信息`;
+  } else if (!uploadCoverFile.value) {
+    uploadMetadataHint.value = matched > 0 ? `已从文件中读取 ${matched} 项信息` : '文件中未包含元数据，请手动填写';
+  }
 
   if (uploadDuration.value <= 0) {
     const audio = new Audio(URL.createObjectURL(file));
@@ -344,8 +373,6 @@ async function handleAudioSelect(e: Event) {
       if (uploadDuration.value <= 0) uploadDuration.value = Math.round(audio.duration || 0);
     });
   }
-
-  uploadMetadataHint.value = matched > 0 ? `已从文件中读取 ${matched} 项信息` : '文件中未包含元数据，请手动填写';
 }
 function handleLyricSelect(e: Event) {
   const input = e.target as HTMLInputElement;
@@ -361,6 +388,7 @@ async function handleUpload() {
     let coverUrl = '';
     let lyricUrl = '';
     if (uploadCoverFile.value) coverUrl = await uploadFileToServer(uploadCoverFile.value, 'cover');
+    else if (uploadAlbum.value && albumCovers.value[uploadAlbum.value]) coverUrl = albumCovers.value[uploadAlbum.value];
     const audioUrl = await uploadFileToServer(uploadAudioFile.value, 'audio');
     if (uploadLyricFile.value) lyricUrl = await uploadFileToServer(uploadLyricFile.value, 'lyric');
 
@@ -463,7 +491,19 @@ async function handleBatchAudioSelect(e: Event) {
     batchItems.value.push(item);
     const metadata = await extractBatchAudioMetadata(file);
     const current = batchItems.value.find(candidate => candidate.file === file);
-    if (current) Object.assign(current, metadata);
+    if (current) {
+      Object.assign(current, metadata);
+      // 专辑封面复用：该专辑已有封面时直接套用（丢弃本条内嵌封面）
+      const albumCover = current.album ? albumCovers.value[current.album] : '';
+      if (albumCover) {
+        if (current.coverPreview && current.coverPreview.startsWith('blob:')) {
+          URL.revokeObjectURL(current.coverPreview);
+        }
+        current.cover = null;
+        current.coverPreview = albumCover;
+        current.metadataMessage = '该专辑已有封面，已自动套用';
+      }
+    }
   }
 }
 
@@ -571,7 +611,9 @@ async function importBatchSongs() {
           album: item.album.trim(),
           duration: item.duration,
           audioUrl: audioUrls.get(item),
-          coverUrl: item.cover ? coverUrls.get(item) : null,
+          coverUrl: item.cover
+            ? coverUrls.get(item)
+            : (item.album ? albumCovers.value[item.album] || null : null),
           lyricUrl: null
         })));
         rowsToCreate.forEach((item, index) => {
@@ -644,7 +686,10 @@ function hideBrokenImage(e: Event) {
   if (img instanceof HTMLImageElement) { img.style.display = 'none'; img.parentElement?.classList.remove('has-image'); }
 }
 
-onMounted(loadAdminData);
+onMounted(() => {
+  loadAdminData();
+  loadAlbumCovers();
+});
 onBeforeUnmount(() => { releaseBatchCoverPreviews(); stopAudioPolling(); });
 </script>
 

@@ -3342,3 +3342,22 @@ h1 {
 [data-theme='dark'] .playlist-open > svg {
   color: #f43f5e;
 }
+/* —— 深色模式：列表歌名/歌手（原 .song-cell strong 为 #111827 深黑）—— */
+[data-theme='dark'] .song-cell strong,
+[data-theme='dark'] .mini-track strong {
+  color: #e4e9f1;
+}
+
+[data-theme='dark'] .song-cell small,
+[data-theme='dark'] .mini-track small {
+  color: #9fadbf;
+}
+/* —— 深色模式：错误/状态文字调亮（原 #b91c1c / #9f1239 在深底上过暗）—— */
+[data-theme='dark'] .auth-error,
+[data-theme='dark'] .batch-item-error {
+  color: #f87171;
+}
+
+[data-theme='dark'] .batch-status {
+  color: #fda4af;
+}

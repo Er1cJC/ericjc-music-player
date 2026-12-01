@@ -3102,7 +3102,7 @@ h1 {
 [data-theme='dark'] .home-playlist-cover { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
 
 /* —— 管理后台 —— */
-[data-theme='dark'] .admin-tabs { background: rgba(255, 255, 255, 0.05); }
+[data-theme='dark'] .admin-tabs { background: transparent; }
 [data-theme='dark'] .admin-tabs button { color: #9fadbf; }
 [data-theme='dark'] .admin-tabs button:hover { background: rgba(255, 255, 255, 0.07); }
 [data-theme='dark'] .admin-tabs button.active { color: #ffffff; background: rgba(225, 29, 72, 0.3); }

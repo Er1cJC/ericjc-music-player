@@ -79,7 +79,35 @@ const errorMessage = ref('');
 // ref 做状态机切换是更简单且完全等效的方案；若日后迁移为纯 Web 应用，
 // 替换为 Vue Router 的成本也很低。
 // ——————————————————————————————————————————————————————————————
-const activeView = ref<ViewKey>('discover');
+const VIEW_KEYS: ViewKey[] = ['discover', 'search', 'library', 'playlist', 'admin', 'profile'];
+
+/** 从 URL hash 读出视图（刷新/外部链接进入时保持当前页） */
+function viewFromHash(): ViewKey {
+  const raw = (typeof location !== 'undefined' ? location.hash : '').replace(/^#\/?/, '').split('?')[0];
+  return (VIEW_KEYS as string[]).includes(raw) ? (raw as ViewKey) : 'discover';
+}
+
+/** 恢复历史记录对应的视图；缺少前置数据（歌单/权限）时回退到安全页面 */
+function handleHistoryPop() {
+  const state = history.state as { view?: ViewKey; detail?: boolean } | null;
+  if (state?.detail) {
+    // 前进回到歌词页记录
+    if (currentSong.value) {
+      showDetail.value = true;
+      loadLyrics(currentSong.value);
+    }
+    return;
+  }
+  showDetail.value = false;
+  let next: ViewKey = state?.view ?? viewFromHash();
+  if (!(VIEW_KEYS as string[]).includes(next)) next = 'discover';
+  if (next === 'playlist' && !activePlaylist.value) next = 'library';
+  if (next === 'admin' && !isAdmin.value) next = 'discover';
+  if (next === 'profile' && !authUser.value) next = 'discover';
+  activeView.value = next;
+}
+
+const activeView = ref<ViewKey>(viewFromHash());
 
 // 主题：light（暖色）/ dark（黑夜，默认）。用户选择写入 localStorage 记忆
 const theme = ref<'light' | 'dark'>(localStorage.getItem('musicPlayerTheme') === 'light' ? 'light' : 'dark');
@@ -220,12 +248,20 @@ const viewTitle = computed(() => {
 
 onMounted(async () => {
   document.addEventListener('keydown', handlePlaylistEscape);
+  // 用当前视图填充首条历史记录：这样应用内切换后，浏览器后退能回到上一个视图，
+  // 而不是直接离开网站（首条记录后退离开站点属于浏览器标准行为）。
+  try { history.replaceState({ view: activeView.value }, '', '#' + activeView.value); } catch {}
+  window.addEventListener('popstate', handleHistoryPop);
   loadBranding();
   await loadSongs();
   // 恢复上次播放的歌曲与进度；首次打开（无记录）则保持空状态
   restorePlayback();
 });
-onUnmounted(() => { document.removeEventListener('keydown', handlePlaylistEscape); clearTimeout(playlistMessageTimer); });
+onUnmounted(() => {
+  document.removeEventListener('keydown', handlePlaylistEscape);
+  window.removeEventListener('popstate', handleHistoryPop);
+  clearTimeout(playlistMessageTimer);
+});
 watch(currentSong, (s) => { if (s) { loadLyrics(s); persistPlayerState(true); } });
 
 watch(volume, v => { if (audioElement.value) audioElement.value.volume = v / 100; });
@@ -291,7 +327,7 @@ async function handleAuth() {
 }
 
 function logout() {
-  authToken.value = null; authUser.value = null; localStorage.removeItem('musicPlayerToken'); likedSongIds.value = new Set(); recentSongIds.value = []; activeView.value = 'discover';
+  authToken.value = null; authUser.value = null; localStorage.removeItem('musicPlayerToken'); likedSongIds.value = new Set(); recentSongIds.value = []; switchView('discover');
   playlists.value = []; activePlaylist.value = null; showPlaylistModal.value = false; playlistMsg.value = ''; playlistLoading.value = false;
   playlistDetailRequest++; closePlaylistMenu();
 }
@@ -462,7 +498,7 @@ function searchByField(field: 'title' | 'artist' | 'album', value: string) {
   searchKeyword.value = value;
   searchField.value = field;
   showDetail.value = false;
-  activeView.value = 'search';
+  switchView('search');
 }
 function handleMetadataKeydown(event: KeyboardEvent, field: 'title' | 'artist' | 'album', value: string) {
   if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); searchByField(field, value); }
@@ -477,7 +513,12 @@ async function toggleLike(song: Song) {
 
 function authHeaders(): Record<string, string> { const h: Record<string, string> = {}; if (authToken.value) h['Authorization'] = `Bearer ${authToken.value}`; return h; }
 
-function switchView(v: ViewKey) { activeView.value = v; }
+function switchView(v: ViewKey) {
+  if (activeView.value === v) return;
+  activeView.value = v;
+  // 每次切换视图写入一条历史记录，浏览器后退即可回到上一个视图
+  try { history.pushState({ view: v }, '', '#' + v); } catch {}
+}
 
 function openProfile() {
   if (!authUser.value) {
@@ -663,8 +704,22 @@ async function loadLyrics(song: Song) {
     lyricsFormat.value = doc.format;
   } catch {}
 }
-function openDetail() { if (currentSong.value) { showDetail.value = true; loadLyrics(currentSong.value); } }
-function closeDetail() { showDetail.value = false; }
+function openDetail() {
+  if (!currentSong.value) return;
+  showDetail.value = true;
+  loadLyrics(currentSong.value);
+  // 歌词页作为一条历史记录，浏览器后退即可关闭它
+  try { history.pushState({ view: activeView.value, detail: true }, '', '#' + activeView.value); } catch {}
+}
+function closeDetail() {
+  if (!showDetail.value) return;
+  const state = history.state as { detail?: boolean } | null;
+  if (state?.detail) {
+    history.back(); // 触发 popstate 关闭，同时消化掉这条历史记录
+  } else {
+    showDetail.value = false;
+  }
+}
 function seekToProgress(v?: number) {
   const a = audioElement.value;
   if (a && activeDuration.value > 0) {

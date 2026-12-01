@@ -11,6 +11,16 @@ export type Song = {
   coverUrl: string;
   audioUrl: string;
   lyricUrl: string | null;
+  /** 192kbps 标准音质档（缺省时回退 audioUrl） */
+  audioUrlMp3?: string | null;
+  /** 无损音质档（缺省时回退 audioUrl） */
+  audioUrlFlac?: string | null;
+  /** K歌人声轨 */
+  vocalsUrl?: string | null;
+  /** K歌伴奏轨 */
+  instrumentalUrl?: string | null;
+  /** K歌分离状态：NONE / PENDING / PROCESSING / READY / FAILED */
+  karaokeStatus?: string | null;
   /** 封面缺失时的首字母占位文本 */
   cover: string;
   /** 封面底色（按歌曲 id 派生） */
@@ -27,6 +37,11 @@ export type SongResponse = {
   audioUrl: string;
   lyricUrl: string | null;
   liked: boolean;
+  audioUrlMp3?: string | null;
+  audioUrlFlac?: string | null;
+  vocalsUrl?: string | null;
+  instrumentalUrl?: string | null;
+  karaokeStatus?: string | null;
 };
 
 export type ViewKey = 'discover' | 'search' | 'library' | 'playlist' | 'admin' | 'profile';

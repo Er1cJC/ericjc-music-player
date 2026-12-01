@@ -34,3 +34,12 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:604800000}
+  audio:
+    # 转码工具：ffmpeg 需在 PATH，或填绝对路径
+    ffmpeg: ${FFMPEG_BIN:ffmpeg}
+    # K歌分离：pymss 的 Python 运行时（Pymss Studio 自带）
+    pymss-python: ${PYMSS_PYTHON:E:\Program\Pymss Studio\python-runtime\runtime-envs\cuda\Scripts\python.exe}
+    pymss-model-dir: ${PYMSS_MODEL_DIR:E:\Documents\.pymss-studio\models}
+    pymss-model: ${PYMSS_MODEL:mel_band_roformer_karaoke_becruily}
+    # 标准音质档码率
+    mp3-bitrate: 192k

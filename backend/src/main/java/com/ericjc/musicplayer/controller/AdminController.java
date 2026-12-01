@@ -7,6 +7,7 @@ import com.ericjc.musicplayer.repository.PlayHistoryRepository;
 import com.ericjc.musicplayer.repository.PlaylistItemRepository;
 import com.ericjc.musicplayer.repository.SongRepository;
 import com.ericjc.musicplayer.repository.UserRepository;
+import com.ericjc.musicplayer.service.AudioProcessService;
 import com.ericjc.musicplayer.service.FileUploadService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -33,16 +34,19 @@ public class AdminController {
     private final PlayHistoryRepository playHistoryRepository;
     private final PlaylistItemRepository playlistItemRepository;
     private final FileUploadService fileUploadService;
+    private final AudioProcessService audioProcessService;
 
     public AdminController(SongRepository songRepository, UserRepository userRepository,
                            FavoriteRepository favoriteRepository, PlayHistoryRepository playHistoryRepository,
-                           PlaylistItemRepository playlistItemRepository, FileUploadService fileUploadService) {
+                           PlaylistItemRepository playlistItemRepository, FileUploadService fileUploadService,
+                           AudioProcessService audioProcessService) {
         this.songRepository = songRepository;
         this.userRepository = userRepository;
         this.favoriteRepository = favoriteRepository;
         this.playHistoryRepository = playHistoryRepository;
         this.playlistItemRepository = playlistItemRepository;
         this.fileUploadService = fileUploadService;
+        this.audioProcessService = audioProcessService;
     }
 
     @GetMapping("/users")
@@ -90,7 +94,9 @@ public class AdminController {
         Song song = new Song(body.title, body.artist, body.album,
                 body.duration != null ? body.duration : 0,
                 body.coverUrl, body.audioUrl, body.lyricUrl);
+        song.setKaraokeStatus(AudioProcessService.KARAOKE_PENDING);
         song = songRepository.save(song);
+        audioProcessService.submit(song.getId());
         return ResponseEntity.ok(Map.of("id", song.getId()));
     }
 
@@ -105,6 +111,8 @@ public class AdminController {
             return ResponseEntity.badRequest().body(Map.of("error", "歌曲不存在"));
         }
 
+        boolean audioChanged = body.audioUrl != null && !body.audioUrl.equals(song.getAudioUrl());
+
         song.setTitle(body.title);
         song.setArtist(body.artist);
         song.setAlbum(body.album);
@@ -113,7 +121,16 @@ public class AdminController {
         if (body.audioUrl != null) song.setAudioUrl(body.audioUrl);
         if (body.lyricUrl != null) song.setLyricUrl(body.lyricUrl);
 
+        if (audioChanged) {
+            // 音频被替换：旧档位与 K 歌轨全部作废，重新处理
+            deleteDerivedAudio(song);
+            song.setKaraokeStatus(AudioProcessService.KARAOKE_PENDING);
+        }
+
         songRepository.save(song);
+        if (audioChanged) {
+            audioProcessService.submit(song.getId());
+        }
         return ResponseEntity.ok(Map.of("success", true));
     }
 
@@ -132,13 +149,43 @@ public class AdminController {
         playHistoryRepository.deleteBySongId(id);
         playlistItemRepository.deleteBySongId(id);
 
-        // 清理本地媒体文件：封面、音频、歌词
+        // 清理本地媒体文件：封面、音频（含两档音质与 K 歌轨）、歌词
         fileUploadService.deleteFile(song.getCoverUrl());
         fileUploadService.deleteFile(song.getAudioUrl());
         fileUploadService.deleteFile(song.getLyricUrl());
+        fileUploadService.deleteFile(song.getAudioUrlMp3());
+        fileUploadService.deleteFile(song.getAudioUrlFlac());
+        fileUploadService.deleteFile(song.getVocalsUrl());
+        fileUploadService.deleteFile(song.getInstrumentalUrl());
 
         songRepository.deleteById(id);
         return ResponseEntity.ok(Map.of("success", true));
+    }
+
+    /** 删除一首歌衍生出的音质档位与 K 歌轨文件并清空引用。 */
+    private void deleteDerivedAudio(Song song) {
+        fileUploadService.deleteFile(song.getAudioUrlMp3());
+        fileUploadService.deleteFile(song.getAudioUrlFlac());
+        fileUploadService.deleteFile(song.getVocalsUrl());
+        fileUploadService.deleteFile(song.getInstrumentalUrl());
+        song.setAudioUrlMp3(null);
+        song.setAudioUrlFlac(null);
+        song.setVocalsUrl(null);
+        song.setInstrumentalUrl(null);
+    }
+
+    /** 全库批量补齐音质档位与 K 歌轨（异步，前端轮询 /audio/status）。 */
+    @PostMapping("/audio/process")
+    public ResponseEntity<?> processAllAudio(@AuthenticationPrincipal User admin) {
+        if (!admin.isAdmin()) return forbidden();
+        return ResponseEntity.ok(audioProcessService.startBatch());
+    }
+
+    /** 音频处理进度。 */
+    @GetMapping("/audio/status")
+    public ResponseEntity<?> audioStatus(@AuthenticationPrincipal User admin) {
+        if (!admin.isAdmin()) return forbidden();
+        return ResponseEntity.ok(audioProcessService.status());
     }
 
     @PostMapping("/upload")
@@ -220,13 +267,19 @@ public class AdminController {
                 continue;
             }
             validIndexes.add(i);
-            validSongs.add(new Song(
+            Song song = new Song(
                     songBody.title.trim(), songBody.artist.trim(), songBody.album.trim(),
                     songBody.duration != null ? songBody.duration : 0,
-                    songBody.coverUrl, songBody.audioUrl.trim(), songBody.lyricUrl));
+                    songBody.coverUrl, songBody.audioUrl.trim(), songBody.lyricUrl);
+            song.setKaraokeStatus(AudioProcessService.KARAOKE_PENDING);
+            validSongs.add(song);
         }
 
         List<Song> savedSongs = validSongs.isEmpty() ? List.of() : songRepository.saveAll(validSongs);
+        // 逐首提交异步处理（转码两档 + 分离 K 歌轨），避免阻塞批量导入请求
+        for (Song saved : savedSongs) {
+            audioProcessService.submit(saved.getId());
+        }
         Map<Integer, Song> savedByIndex = new HashMap<>();
         for (int i = 0; i < savedSongs.size(); i++) {
             savedByIndex.put(validIndexes.get(i), savedSongs.get(i));

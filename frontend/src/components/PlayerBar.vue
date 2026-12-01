@@ -3,8 +3,10 @@
  * 底部播放条（主界面与歌词详情页共用）。
  * 注意：<audio> 元素由父组件 App 持有（全站共享 currentTime/播放事件），
  * 本组件只负责控件 UI，进度与音量通过 v-model + seek 事件上抛。
+ *
+ * 音频设置区：音质档位（192K / 无损）、K歌模式开关、人声推子。
  */
-import { Pause, Play, SkipBack, SkipForward, Volume2 } from '@lucide/vue';
+import { Mic, Pause, Play, SkipBack, SkipForward, Volume2 } from '@lucide/vue';
 import type { Song } from '../types';
 
 const props = withDefaults(defineProps<{
@@ -15,6 +17,10 @@ const props = withDefaults(defineProps<{
   progress: number;
   volume: number;
   variant?: 'main' | 'detail';
+  quality: 'standard' | 'lossless';
+  karaokeEnabled: boolean;
+  karaokeAvailable: boolean;
+  vocalVolume: number;
 }>(), {
   variant: 'main'
 });
@@ -22,8 +28,11 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:progress': [value: number];
   'update:volume': [value: number];
+  'update:quality': [value: 'standard' | 'lossless'];
+  'update:vocalVolume': [value: number];
   seek: [value: number];
   'toggle-playback': [];
+  'toggle-karaoke': [];
   previous: [];
   next: [];
   'open-detail': [];
@@ -38,6 +47,10 @@ function onProgressInput(event: Event) {
 
 function onVolumeInput(event: Event) {
   emit('update:volume', Number((event.target as HTMLInputElement).value));
+}
+
+function onVocalInput(event: Event) {
+  emit('update:vocalVolume', Number((event.target as HTMLInputElement).value));
 }
 
 function handleMetadataKeydown(event: KeyboardEvent, field: 'title' | 'artist' | 'album', value: string) {
@@ -86,9 +99,32 @@ function hideBrokenImage(e: Event) {
         <span>{{ durationTime }}</span>
       </div>
     </div>
-    <div class="volume-box">
-      <Volume2 :size="20" />
-      <input :value="volume" type="range" min="0" max="100" aria-label="音量" @input="onVolumeInput" />
+    <div class="player-right">
+      <div class="volume-box">
+        <Volume2 :size="20" />
+        <input :value="volume" type="range" min="0" max="100" aria-label="音量" @input="onVolumeInput" />
+      </div>
+      <div class="audio-extras">
+        <div class="quality-switch" role="group" aria-label="音质选择">
+          <button type="button" :class="{ active: quality === 'standard' }" title="标准音质 192kbps MP3" @click="emit('update:quality', 'standard')">192K</button>
+          <button type="button" :class="{ active: quality === 'lossless' }" title="无损音质 FLAC" @click="emit('update:quality', 'lossless')">无损</button>
+        </div>
+        <button
+          class="karaoke-toggle"
+          type="button"
+          :class="{ active: karaokeEnabled && karaokeAvailable }"
+          :disabled="!karaokeAvailable"
+          :title="karaokeAvailable ? (karaokeEnabled ? '关闭 K歌模式' : '开启 K歌模式：人声与伴奏分离播放') : '该歌曲暂未生成 K歌 版本'"
+          @click="emit('toggle-karaoke')"
+        >
+          <Mic :size="15" />K歌
+        </button>
+        <label v-if="karaokeEnabled && karaokeAvailable" class="vocal-slider" title="人声音量：0% 为纯伴奏，100% 为原曲">
+          <span>人声</span>
+          <input :value="vocalVolume" type="range" min="0" max="100" aria-label="人声音量" @input="onVocalInput" />
+          <span class="vocal-value">{{ vocalVolume }}%</span>
+        </label>
+      </div>
     </div>
   </footer>
 </template>

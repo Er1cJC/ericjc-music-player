@@ -669,7 +669,7 @@ h1 {
   left: 260px;
   z-index: 20;
   display: grid;
-  grid-template-columns: minmax(190px, 260px) minmax(320px, 1fr) minmax(160px, 220px);
+  grid-template-columns: minmax(190px, 260px) minmax(320px, 1fr) minmax(250px, 330px);
   align-items: center;
   gap: 20px;
   min-height: 96px;
@@ -682,6 +682,93 @@ h1 {
 
 .player-bar audio {
   display: none;
+}
+
+/* 右侧控制区：音量 + 音质档位 / K歌 / 人声推子 */
+.player-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.audio-extras {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.quality-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.quality-switch button {
+  border: 0;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.quality-switch button.active {
+  background: #ffffff;
+  color: #e11d48;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+}
+
+.karaoke-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.karaoke-toggle.active {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+.karaoke-toggle:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.vocal-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.vocal-slider input {
+  width: 84px;
+  accent-color: #e11d48;
+}
+
+.vocal-value {
+  min-width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .transport {
@@ -1791,7 +1878,111 @@ h1 {
 .detail-player-bar .progress-line input,
 .detail-player-bar .volume-box input { accent-color: #fff; }
 
+.detail-player-bar .quality-switch { background: rgba(255, 255, 255, 0.1); }
+
+.detail-player-bar .quality-switch button { color: rgba(255, 255, 255, 0.55); }
+
+.detail-player-bar .quality-switch button.active {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+}
+
+.detail-player-bar .karaoke-toggle {
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.detail-player-bar .karaoke-toggle.active {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+.detail-player-bar .vocal-slider { color: rgba(255, 255, 255, 0.55); }
+
+.detail-player-bar .vocal-slider input { accent-color: #fff; }
+
 .detail-player-bar .cover-small { background: transparent !important; }
+
+/* 音频处理（音质档位 + K歌分离）管理面板 */
+.audio-process-panel {
+  padding-bottom: 140px;
+}
+
+.audio-process-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 26px;
+  border: 1px solid rgba(39, 46, 54, 0.1);
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+.audio-process-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.audio-process-head h2 { margin: 4px 0 8px; }
+
+.audio-process-sub {
+  max-width: 680px;
+  margin: 0;
+  color: #6b7280;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.audio-process-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.audio-process-stats article {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.035);
+}
+
+.audio-process-stats span { font-size: 12px; color: #6b7280; }
+.audio-process-stats strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+
+.audio-process-progress { display: flex; flex-direction: column; gap: 8px; }
+.audio-process-progress p { margin: 0; font-size: 13px; color: #6b7280; }
+
+.audio-process-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.audio-process-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e11d48, #f97316);
+  transition: width 0.4s ease;
+}
+
+.audio-process-hint {
+  margin: 0;
+  font-size: 12px;
+  color: #9ca3af;
+  line-height: 1.7;
+}
+
+@media (max-width: 960px) {
+  .audio-process-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .audio-process-head { flex-direction: column; }
+}
 
 .batch-import-panel {
   display: flex;

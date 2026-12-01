@@ -6,12 +6,14 @@
  *  - song-deleted：删除歌曲后让 App 清理本地播放缓存
  *  - logo-changed：图标更新后同步侧栏品牌标志
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { parseBlob } from 'music-metadata';
-import { Files, Image as ImageIcon, Save, Search, Settings, Trash2, Upload, X } from '@lucide/vue';
+import { Files, Image as ImageIcon, Music2, Save, Search, Settings, Sparkles, Trash2, Upload, X } from '@lucide/vue';
 import ImageCropper from './ImageCropper.vue';
 import { compareAdminText, formatFileSize, formatTime, getSongColor } from '../utils';
 import type { AdminSortKey, AdminUser, BatchSongItem, Song } from '../types';
+
+type AdminTab = 'songs' | 'users' | 'upload' | 'batch' | 'branding' | 'audio';
 
 const props = defineProps<{
   songs: Song[];
@@ -19,11 +21,11 @@ const props = defineProps<{
   brandingLogoUrl: string | null;
   currentUsername: string | null;
   /** 受控：当前激活的管理页签（由父组件持有，切换视图后仍保留） */
-  tab: 'songs' | 'users' | 'upload' | 'batch' | 'branding';
+  tab: AdminTab;
 }>();
 
 const emit = defineEmits<{
-  'update:tab': [tab: 'songs' | 'users' | 'upload' | 'batch' | 'branding'];
+  'update:tab': [tab: AdminTab];
   'songs-changed': [];
   'song-deleted': [id: number];
   'logo-changed': [url: string | null];
@@ -67,6 +69,73 @@ const brandingCropFile = ref<File | null>(null);
 const showBrandingCropper = ref(false);
 const brandingSaving = ref(false);
 const brandingInput = ref<HTMLInputElement | null>(null);
+
+// —— 音频处理（音质档位 + K歌分离）——
+type AudioProcessStatus = {
+  running: boolean;
+  total: number;
+  done: number;
+  failed: number;
+  currentTitle: string;
+  karaokeReadyCount: number;
+  losslessCount: number;
+  totalSongs: number;
+};
+
+const audioStatus = ref<AudioProcessStatus | null>(null);
+const audioLoading = ref(false);
+const audioMsg = ref('');
+let audioTimer: ReturnType<typeof setInterval> | undefined;
+
+async function loadAudioStatus() {
+  if (!props.token) return;
+  try {
+    const response = await fetch('/api/admin/audio/status', { headers: authHeaders() });
+    if (response.ok) audioStatus.value = await response.json();
+  } catch {}
+}
+
+function startAudioPolling() {
+  stopAudioPolling();
+  audioTimer = setInterval(async () => {
+    await loadAudioStatus();
+    if (audioStatus.value && !audioStatus.value.running) stopAudioPolling();
+  }, 3000);
+}
+
+function stopAudioPolling() {
+  if (audioTimer) {
+    clearInterval(audioTimer);
+    audioTimer = undefined;
+  }
+}
+
+async function startAudioProcess() {
+  if (audioLoading.value || audioStatus.value?.running) return;
+  audioLoading.value = true;
+  audioMsg.value = '';
+  try {
+    const response = await fetch('/api/admin/audio/process', { method: 'POST', headers: authHeaders() });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || '启动失败');
+    audioStatus.value = data;
+    audioMsg.value = '批量处理已启动，完成后歌曲会自动开启 K歌 功能';
+    startAudioPolling();
+  } catch (error) {
+    audioMsg.value = error instanceof Error ? error.message : '启动失败';
+  } finally {
+    audioLoading.value = false;
+  }
+}
+
+watch(() => props.tab, (value) => {
+  if (value === 'audio') {
+    loadAudioStatus();
+    if (audioStatus.value?.running) startAudioPolling();
+  } else {
+    stopAudioPolling();
+  }
+});
 
 // —— 上传表单 ——
 const uploadCoverFile = ref<File | null>(null);
@@ -576,7 +645,7 @@ function hideBrokenImage(e: Event) {
 }
 
 onMounted(loadAdminData);
-onBeforeUnmount(releaseBatchCoverPreviews);
+onBeforeUnmount(() => { releaseBatchCoverPreviews(); stopAudioPolling(); });
 </script>
 
 <template>
@@ -584,13 +653,14 @@ onBeforeUnmount(releaseBatchCoverPreviews);
     <header class="topbar">
       <div>
         <p class="eyebrow">管理后台</p>
-        <h1>{{ tab === 'songs' ? '歌曲管理' : tab === 'users' ? '用户管理' : tab === 'batch' ? '批量导入歌曲' : tab === 'branding' ? '网站图标' : '上传歌曲' }}</h1>
+        <h1>{{ tab === 'songs' ? '歌曲管理' : tab === 'users' ? '用户管理' : tab === 'batch' ? '批量导入歌曲' : tab === 'branding' ? '网站图标' : tab === 'audio' ? '音频处理' : '上传歌曲' }}</h1>
       </div>
       <div class="admin-tabs">
         <button :class="{ active: tab === 'songs' }" @click="emit('update:tab', 'songs')">歌曲管理</button>
         <button :class="{ active: tab === 'users' }" @click="emit('update:tab', 'users')">用户管理</button>
         <button :class="{ active: tab === 'upload' }" @click="emit('update:tab', 'upload')"><Upload :size="16" />上传歌曲</button>
         <button :class="{ active: tab === 'batch' }" @click="emit('update:tab', 'batch')"><Files :size="16" />批量导入</button>
+        <button :class="{ active: tab === 'audio' }" @click="emit('update:tab', 'audio')"><Music2 :size="16" />音频处理</button>
         <button :class="{ active: tab === 'branding' }" @click="emit('update:tab', 'branding')"><Settings :size="16" />网站图标</button>
       </div>
     </header>
@@ -620,6 +690,44 @@ onBeforeUnmount(releaseBatchCoverPreviews);
           <button class="icon-button" type="button" title="编辑" @click="startEditSong(song)"><Save :size="16" /></button>
           <button class="icon-button danger" type="button" title="删除" @click="deleteSongItem(song)"><Trash2 :size="16" /></button>
         </span>
+      </div>
+    </section>
+
+    <section v-if="tab === 'audio'" class="audio-process-panel">
+      <div class="audio-process-card">
+        <div class="audio-process-head">
+          <div>
+            <p class="eyebrow">音质与 K歌</p>
+            <h2>音频处理</h2>
+            <p class="audio-process-sub">
+              为全部歌曲生成 192kbps MP3 与 FLAC 两档音质，并用 AI 模型离线分离人声与伴奏，
+              使播放器支持 K歌 模式（人声推子可自由调节）。上传新歌时会自动触发同样的处理。
+            </p>
+          </div>
+          <button class="primary-action" type="button" :disabled="audioLoading || audioStatus?.running" @click="startAudioProcess">
+            <Sparkles :size="18" />{{ audioStatus?.running ? '处理中…' : '开始批量处理' }}
+          </button>
+        </div>
+
+        <div v-if="audioStatus" class="audio-process-stats">
+          <article><span>歌曲总数</span><strong>{{ audioStatus.totalSongs }}</strong></article>
+          <article><span>无损档已生成</span><strong>{{ audioStatus.losslessCount }}</strong></article>
+          <article><span>K歌轨已生成</span><strong>{{ audioStatus.karaokeReadyCount }}</strong></article>
+          <article><span>本次进度</span><strong>{{ audioStatus.done }}/{{ audioStatus.total }}</strong></article>
+        </div>
+
+        <div v-if="audioStatus?.running" class="audio-process-progress">
+          <div class="audio-process-bar">
+            <span :style="{ width: audioStatus.total ? (audioStatus.done / audioStatus.total * 100) + '%' : '0%' }" />
+          </div>
+          <p>正在处理：{{ audioStatus.currentTitle || '准备中…' }}</p>
+        </div>
+
+        <p v-if="audioMsg" class="status-text">{{ audioMsg }}</p>
+        <p class="audio-process-hint">
+          提示：单首歌处理约 1 分钟（GPU 推理），全部歌曲需要较长时间；可保持页面打开观察进度。
+          处理完成的歌曲会在播放器底部显示可用的 K歌 按钮，未处理的歌曲显示“暂未生成 K歌 版本”。
+        </p>
       </div>
     </section>
 

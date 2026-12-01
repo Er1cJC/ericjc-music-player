@@ -31,6 +31,26 @@ public class Song {
     @Column(name = "lyric_url", length = 500)
     private String lyricUrl;
 
+    /** 192kbps 标准音质档（MP3，由原音频转码生成） */
+    @Column(name = "audio_url_mp3", length = 500)
+    private String audioUrlMp3;
+
+    /** 无损音质档（FLAC，由原音频转码生成） */
+    @Column(name = "audio_url_flac", length = 500)
+    private String audioUrlFlac;
+
+    /** K歌人声轨（MP3，AI 分离生成） */
+    @Column(name = "vocals_url", length = 500)
+    private String vocalsUrl;
+
+    /** K歌伴奏轨（MP3，AI 分离生成） */
+    @Column(name = "instrumental_url", length = 500)
+    private String instrumentalUrl;
+
+    /** K歌分离状态：NONE / PENDING / PROCESSING / READY / FAILED */
+    @Column(name = "karaoke_status", length = 20)
+    private String karaokeStatus = "NONE";
+
     public Song() {}
 
     public Song(String title, String artist, String album, Integer duration,
@@ -60,4 +80,14 @@ public class Song {
     public void setAudioUrl(String audioUrl) { this.audioUrl = audioUrl; }
     public String getLyricUrl() { return lyricUrl; }
     public void setLyricUrl(String lyricUrl) { this.lyricUrl = lyricUrl; }
+    public String getAudioUrlMp3() { return audioUrlMp3; }
+    public void setAudioUrlMp3(String audioUrlMp3) { this.audioUrlMp3 = audioUrlMp3; }
+    public String getAudioUrlFlac() { return audioUrlFlac; }
+    public void setAudioUrlFlac(String audioUrlFlac) { this.audioUrlFlac = audioUrlFlac; }
+    public String getVocalsUrl() { return vocalsUrl; }
+    public void setVocalsUrl(String vocalsUrl) { this.vocalsUrl = vocalsUrl; }
+    public String getInstrumentalUrl() { return instrumentalUrl; }
+    public void setInstrumentalUrl(String instrumentalUrl) { this.instrumentalUrl = instrumentalUrl; }
+    public String getKaraokeStatus() { return karaokeStatus; }
+    public void setKaraokeStatus(String karaokeStatus) { this.karaokeStatus = karaokeStatus; }
 }

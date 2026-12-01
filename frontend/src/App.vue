@@ -51,6 +51,14 @@ const currentSeconds = ref(0);
 const audioDuration = ref(0);
 const progress = ref(0);
 const volume = ref(72);
+// 音质档位（192k 标准 / FLAC 无损），记住用户选择
+const quality = ref<'standard' | 'lossless'>(
+  localStorage.getItem('musicPlayerQuality') === 'lossless' ? 'lossless' : 'standard'
+);
+// K歌模式：人声轨独立播放，推子控制人声大小（0 = 纯伴奏，100 = 原曲）
+const karaokeEnabled = ref(false);
+const vocalVolume = ref(100);
+const vocalAudio = ref<HTMLAudioElement | null>(null);
 // 刷新后待恢复的播放进度（秒）；由 loadedmetadata 里 seek 到该位置后清空
 const pendingSeekTime = ref<number | null>(null);
 // 播放状态持久化键：记录 { songId, time }，用于刷新后还原
@@ -159,6 +167,24 @@ const visibleSongs = computed(() => (activeView.value === 'search' ? filteredSon
 const currentTime = computed(() => formatTime(Math.round(currentSeconds.value)));
 const durationTime = computed(() => formatTime(Math.round(activeDuration.value)));
 const activeDuration = computed(() => audioDuration.value || currentSong.value?.duration || 0);
+
+/** K歌模式可用：已开启且当前歌曲具备人声/伴奏双轨 */
+const karaokeActive = computed(() =>
+  karaokeEnabled.value && !!currentSong.value?.vocalsUrl && !!currentSong.value?.instrumentalUrl
+);
+const karaokeAvailable = computed(() => !!currentSong.value?.vocalsUrl && !!currentSong.value?.instrumentalUrl);
+
+/**
+ * 主播放源：K歌模式下主轨播放伴奏；否则按音质档位选择，
+ * 档位文件缺失时回退到原始音频，保证任何歌曲都可播放。
+ */
+const mainAudioSrc = computed(() => {
+  const s = currentSong.value;
+  if (!s) return '';
+  if (karaokeActive.value) return s.instrumentalUrl || '';
+  if (quality.value === 'lossless') return s.audioUrlFlac || s.audioUrl;
+  return s.audioUrlMp3 || s.audioUrl;
+});
 
 const viewTitle = computed(() => {
   if (activeView.value === 'playlist') return { eyebrow: '我的音乐', title: activePlaylist.value?.name || '歌单' };
@@ -475,12 +501,90 @@ function restorePlayback() {
 }
 
 function resetPlaybackPosition() { progress.value = 0; currentSeconds.value = 0; audioDuration.value = 0; }
-async function togglePlayback() { if (!currentSong.value) return; if (isPlaying.value) { audioElement.value?.pause(); isPlaying.value = false; } else await playCurrentSong(); }
-async function playCurrentSong() { await nextTick(); const a = audioElement.value; if (!a) return; a.volume = volume.value/100; try { await a.play(); isPlaying.value = true; } catch { isPlaying.value = false; } }
+
+/** 应用音量：主轨用全局音量，人声轨 = 全局音量 × 人声比例（0% 时纯伴奏） */
+function applyVolume() {
+  const a = audioElement.value;
+  if (a) a.volume = volume.value / 100;
+  const v = vocalAudio.value;
+  if (v) v.volume = Math.max(0, Math.min(1, (volume.value / 100) * (vocalVolume.value / 100)));
+}
+watch([volume, vocalVolume], applyVolume);
+
+/** 把人声轨对齐到主轨时间点；K歌未激活时不做任何事 */
+function syncVocal(time: number, playing: boolean) {
+  const v = vocalAudio.value;
+  if (!v || !karaokeActive.value) return;
+  applyVolume();
+  const run = () => {
+    try { v.currentTime = time; } catch {}
+    if (playing) v.play().catch(() => {});
+  };
+  if (v.readyState >= 1) run();
+  else v.addEventListener('loadedmetadata', run, { once: true });
+}
+
+/** 切换播放源（音质档位 / K歌开关）后恢复进度与播放状态 */
+function switchAudioSource() {
+  const time = audioElement.value?.currentTime ?? 0;
+  const playing = isPlaying.value;
+  nextTick(() => {
+    nextTick(() => {
+      const a = audioElement.value;
+      if (a) {
+        const restoreMain = () => {
+          try { a.currentTime = time; } catch {}
+          a.volume = volume.value / 100;
+          if (playing) a.play().catch(() => {});
+        };
+        if (a.readyState >= 1) restoreMain();
+        else a.addEventListener('loadedmetadata', restoreMain, { once: true });
+      }
+      syncVocal(time, playing);
+    });
+  });
+}
+
+function setQuality(value: 'standard' | 'lossless') {
+  if (quality.value === value) return;
+  quality.value = value;
+  try { localStorage.setItem('musicPlayerQuality', value); } catch {}
+  switchAudioSource();
+}
+
+function toggleKaraoke() {
+  if (!karaokeAvailable.value) return;
+  karaokeEnabled.value = !karaokeEnabled.value;
+  if (!karaokeEnabled.value) vocalAudio.value?.pause();
+  switchAudioSource();
+}
+
+async function togglePlayback() {
+  if (!currentSong.value) return;
+  if (isPlaying.value) {
+    audioElement.value?.pause();
+    vocalAudio.value?.pause();
+    isPlaying.value = false;
+  } else await playCurrentSong();
+}
+
+async function playCurrentSong() {
+  await nextTick();
+  const a = audioElement.value;
+  if (!a) return;
+  a.volume = volume.value / 100;
+  try {
+    await a.play();
+    isPlaying.value = true;
+    syncVocal(a.currentTime, true);
+  } catch { isPlaying.value = false; }
+}
+
 function updateMetadata() {
   const a = audioElement.value;
   if (!a) return;
   audioDuration.value = Number.isFinite(a.duration) ? a.duration : currentSong.value?.duration || 0;
+  applyVolume();
   // 刷新恢复：seek 到上次保存的进度
   if (pendingSeekTime.value !== null) {
     const t = pendingSeekTime.value;
@@ -489,9 +593,11 @@ function updateMetadata() {
       a.currentTime = t;
       currentSeconds.value = t;
       progress.value = activeDuration.value > 0 ? Math.round((t / activeDuration.value) * 1000) / 10 : 0;
+      syncVocal(t, isPlaying.value);
     }
   }
 }
+
 function updateProgress() {
   const a = audioElement.value;
   if (a) {
@@ -499,6 +605,11 @@ function updateProgress() {
     progress.value = activeDuration.value > 0 ? Math.round((a.currentTime / activeDuration.value) * 1000) / 10 : 0;
     updateLyricIndex(a.currentTime);
     persistPlayerState();
+    // K歌双轨漂移校正：偏差超过 100ms 时把人声轨拉回主轨位置
+    const v = vocalAudio.value;
+    if (v && karaokeActive.value && v.readyState >= 1 && Math.abs(v.currentTime - a.currentTime) > 0.1) {
+      try { v.currentTime = a.currentTime; } catch {}
+    }
   }
 }
 function updateLyricIndex(time: number) {
@@ -528,9 +639,17 @@ async function loadLyrics(song: Song) {
 }
 function openDetail() { if (currentSong.value) { showDetail.value = true; loadLyrics(currentSong.value); } }
 function closeDetail() { showDetail.value = false; }
-function seekToProgress(v?: number) { const a = audioElement.value; if (a && activeDuration.value > 0) { const t = (activeDuration.value * (v ?? progress.value)) / 100; a.currentTime = t; currentSeconds.value = t; } }
-function handlePlaybackEnded() { isPlaying.value = false; nextSong(); }
-function handleAudioError() { isPlaying.value = false; }
+function seekToProgress(v?: number) {
+  const a = audioElement.value;
+  if (a && activeDuration.value > 0) {
+    const t = (activeDuration.value * (v ?? progress.value)) / 100;
+    a.currentTime = t;
+    currentSeconds.value = t;
+    syncVocal(t, isPlaying.value);
+  }
+}
+function handlePlaybackEnded() { isPlaying.value = false; vocalAudio.value?.pause(); nextSong(); }
+function handleAudioError() { isPlaying.value = false; vocalAudio.value?.pause(); }
 function hideBrokenImage(e: Event) { const img = e.target; if (img instanceof HTMLImageElement) { img.style.display = 'none'; img.parentElement?.classList.remove('has-image'); } }
 function markCoverLoaded(e: Event) { const img = e.target; if (img instanceof HTMLImageElement) { img.style.display = ''; img.parentElement?.classList.add('has-image'); } }
 
@@ -539,6 +658,8 @@ function cleanupLocalSongCache(songId: number) {
   if (currentSong.value?.id === songId) {
     const a = audioElement.value;
     if (a) { a.pause(); a.removeAttribute('src'); a.load(); }
+    const v = vocalAudio.value;
+    if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
     isPlaying.value = false;
     currentSong.value = null;
     showDetail.value = false;
@@ -725,7 +846,8 @@ function cleanupLocalSongCache(songId: number) {
       @search-field="searchByField"
     />
 
-    <audio v-if="currentSong" ref="audioElement" :src="currentSong.audioUrl" preload="metadata" @loadedmetadata="updateMetadata" @timeupdate="updateProgress" @ended="handlePlaybackEnded" @play="isPlaying = true" @pause="isPlaying = false" @error="handleAudioError" />
+    <audio v-if="currentSong" ref="audioElement" :src="mainAudioSrc" preload="metadata" @loadedmetadata="updateMetadata" @timeupdate="updateProgress" @ended="handlePlaybackEnded" @play="isPlaying = true" @pause="isPlaying = false" @error="handleAudioError" />
+    <audio v-if="karaokeActive" ref="vocalAudio" :src="currentSong?.vocalsUrl || ''" preload="auto" />
     <PlayerBar
       v-if="currentSong"
       :song="currentSong"
@@ -734,12 +856,18 @@ function cleanupLocalSongCache(songId: number) {
       :duration-time="durationTime"
       v-model:progress="progress"
       v-model:volume="volume"
+      :quality="quality"
+      :karaoke-enabled="karaokeEnabled"
+      :karaoke-available="karaokeAvailable"
+      v-model:vocal-volume="vocalVolume"
       @seek="seekToProgress"
       @toggle-playback="togglePlayback"
       @previous="previousSong"
       @next="nextSong"
       @open-detail="openDetail"
       @search-field="searchByField"
+      @update:quality="setQuality"
+      @toggle-karaoke="toggleKaraoke"
     />
 
     <DetailOverlay
@@ -753,6 +881,10 @@ function cleanupLocalSongCache(songId: number) {
       :duration-time="durationTime"
       v-model:progress="progress"
       v-model:volume="volume"
+      :quality="quality"
+      :karaoke-enabled="karaokeEnabled"
+      :karaoke-available="karaokeAvailable"
+      v-model:vocal-volume="vocalVolume"
       @close="closeDetail"
       @toggle-playback="togglePlayback"
       @previous="previousSong"
@@ -760,6 +892,8 @@ function cleanupLocalSongCache(songId: number) {
       @seek="seekToProgress"
       @search-field="searchByField"
       @resync-lyrics="resyncLyrics"
+      @update:quality="setQuality"
+      @toggle-karaoke="toggleKaraoke"
     />
 
     <Teleport to="body">

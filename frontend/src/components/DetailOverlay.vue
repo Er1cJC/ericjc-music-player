@@ -19,6 +19,10 @@ defineProps<{
   durationTime: string;
   progress: number;
   volume: number;
+  quality: 'standard' | 'lossless';
+  karaokeEnabled: boolean;
+  karaokeAvailable: boolean;
+  vocalVolume: number;
 }>();
 
 const emit = defineEmits<{
@@ -29,6 +33,9 @@ const emit = defineEmits<{
   seek: [value: number];
   'update-progress': [value: number];
   'update-volume': [value: number];
+  'update:quality': [value: 'standard' | 'lossless'];
+  'update:vocalVolume': [value: number];
+  'toggle-karaoke': [];
   'search-field': [field: 'title' | 'artist' | 'album', value: string];
   'resync-lyrics': [];
 }>();
@@ -85,8 +92,15 @@ function handleMetadataKeydown(event: KeyboardEvent, field: 'title' | 'artist' |
           :duration-time="durationTime"
           :progress="progress"
           :volume="volume"
+          :quality="quality"
+          :karaoke-enabled="karaokeEnabled"
+          :karaoke-available="karaokeAvailable"
+          :vocal-volume="vocalVolume"
           @update:progress="emit('update-progress', $event)"
           @update:volume="emit('update-volume', $event)"
+          @update:quality="emit('update:quality', $event)"
+          @update:vocal-volume="emit('update:vocalVolume', $event)"
+          @toggle-karaoke="emit('toggle-karaoke')"
           @seek="emit('seek', $event)"
           @toggle-playback="emit('toggle-playback')"
           @previous="emit('previous')"

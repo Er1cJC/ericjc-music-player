@@ -33,6 +33,9 @@ backend/uploads/covers/*
 backend/uploads/lyrics/*
 backend/uploads/avatars/*
 backend/uploads/branding/*
+backend/uploads/karaoke/*
+backend/uploads/.karaoke-batch/
+backend/uploads/_karaoke_test/
 !backend/uploads/audio/.gitkeep
 !backend/uploads/covers/.gitkeep
 !backend/uploads/lyrics/.gitkeep

@@ -2966,7 +2966,7 @@ h1 {
 }
 
 [data-theme='dark'] .search-box input { color: #e4e9f1; }
-[data-theme='dark'] .search-box input::placeholder { color: #6b7789; }
+[data-theme='dark'] .search-box input::placeholder { color: #8d9bb0; }
 
 /* —— 当前播放 / 指标卡 / 歌单卡 —— */
 [data-theme='dark'] .now-playing {
@@ -3060,7 +3060,7 @@ h1 {
 }
 
 [data-theme='dark'] .auth-form input::placeholder,
-[data-theme='dark'] .auth-form textarea::placeholder { color: #6b7789; }
+[data-theme='dark'] .auth-form textarea::placeholder { color: #8d9bb0; }
 
 [data-theme='dark'] .playlist-menu {
   border-color: rgba(255, 255, 255, 0.1);
@@ -3115,7 +3115,7 @@ h1 {
 }
 
 [data-theme='dark'] .admin-song-search input { color: #e4e9f1; }
-[data-theme='dark'] .admin-song-search input::placeholder { color: #6b7789; }
+[data-theme='dark'] .admin-song-search input::placeholder { color: #8d9bb0; }
 
 [data-theme='dark'] .admin-song-row { background: transparent; }
 [data-theme='dark'] .admin-song-row:hover { background: rgba(255, 255, 255, 0.06) !important; }
@@ -3133,7 +3133,7 @@ h1 {
 [data-theme='dark'] .audio-process-stats article { background: rgba(255, 255, 255, 0.05); }
 [data-theme='dark'] .audio-process-stats span { color: #8d9bb0; }
 [data-theme='dark'] .audio-process-stats strong { color: #f1f5f9; }
-[data-theme='dark'] .audio-process-hint { color: #6b7789; }
+[data-theme='dark'] .audio-process-hint { color: #8d9bb0; }
 [data-theme='dark'] .audio-process-sub { color: #8d9bb0; }
 
 [data-theme='dark'] .file-drop {
@@ -3271,3 +3271,74 @@ h1 {
 [data-theme='dark'] .home-see-all { color: #9fadbf; }
 [data-theme='dark'] .home-card-meta strong { color: #e4e9f1; }
 [data-theme='dark'] .home-card-meta small { color: #9fadbf; }
+
+/* —— 深色模式补充：所有浅色底元素改为深色底，保证文字对比度 —— */
+[data-theme='dark'] .status-text {
+  color: #9fadbf;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme='dark'] .status-text.warning {
+  color: #fda4af;
+  background: rgba(225, 29, 72, 0.18);
+}
+
+[data-theme='dark'] .edit-duration-hint {
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme='dark'] .duration-display {
+  color: #e4e9f1;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme='dark'] .image-crop-dialog {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: #171b22;
+  color: #e4e9f1;
+}
+
+[data-theme='dark'] .image-crop-header h2 { color: #f1f5f9; }
+[data-theme='dark'] .image-crop-controls { color: #9fadbf; }
+[data-theme='dark'] .image-crop-stage { background: #0d1015; }
+
+[data-theme='dark'] .admin-tabs button {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: #d7dee8;
+}
+
+[data-theme='dark'] .admin-tabs button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .admin-tabs button.active {
+  border-color: rgba(225, 29, 72, 0.65);
+  background: rgba(225, 29, 72, 0.32);
+  color: #ffffff;
+}
+[data-theme='dark'] .batch-fields input.batch-input-error {
+  border-color: rgba(248, 113, 113, 0.7);
+  background: rgba(225, 29, 72, 0.16);
+  color: #fecdd3;
+}
+
+[data-theme='dark'] .batch-fields input.batch-input-error::placeholder {
+  color: rgba(254, 205, 211, 0.55);
+}
+/* —— 深色模式：品牌色文字调亮以满足对比度（原 #e11d48 仅 4.1:1）—— */
+[data-theme='dark'] .eyebrow,
+[data-theme='dark'] .playlist-description span,
+[data-theme='dark'] .playlist-menu-create,
+[data-theme='dark'] .admin-badge,
+[data-theme='dark'] .auth-switch button,
+[data-theme='dark'] .sort-heading:focus-visible,
+[data-theme='dark'] .metadata-link:focus-visible,
+[data-theme='dark'] .home-now-eyebrow,
+[data-theme='dark'] .playlist-open > svg {
+  color: #f43f5e;
+}

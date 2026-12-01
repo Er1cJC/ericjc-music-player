@@ -4,10 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EricJC Music</title>
+    <script>
+      // 在样式加载前恢复主题（默认深色），避免刷新时闪白
+      try {
+        if (localStorage.getItem('musicPlayerTheme') !== 'light') {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
-

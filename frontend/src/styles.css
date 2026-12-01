@@ -977,6 +977,26 @@ h1 {
   background: rgba(225, 29, 72, 0.08);
 }
 
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(39, 46, 54, 0.12);
+  border-radius: 8px;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.58);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.theme-toggle:hover {
+  background: rgba(225, 29, 72, 0.08);
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -2869,3 +2889,309 @@ h1 {
     transition: none;
   }
 }
+
+/* ============================================================
+   黑夜模式
+   html[data-theme='dark'] 时覆盖主界面配色。
+   切换按钮位于侧边栏底部，选择持久化在 localStorage。
+   ============================================================ */
+
+[data-theme='dark'] {
+  color: #e4e9f1;
+  background: #0d1015;
+  color-scheme: dark;
+}
+
+[data-theme='dark'] .app-shell {
+  background:
+    linear-gradient(135deg, rgba(30, 34, 43, 0.92), rgba(13, 16, 21, 0.97)),
+    #0d1015;
+}
+
+/* —— 侧边栏 —— */
+[data-theme='dark'] .sidebar {
+  border-right-color: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+[data-theme='dark'] .brand { color: #f1f5f9; }
+
+[data-theme='dark'] .nav-item,
+[data-theme='dark'] .playlist-item {
+  color: #9fadbf;
+}
+
+[data-theme='dark'] .nav-item:hover,
+[data-theme='dark'] .playlist-item:hover,
+[data-theme='dark'] .nav-item.active,
+[data-theme='dark'] .playlist-item.active {
+  color: #ffffff;
+  background: rgba(225, 29, 72, 0.22);
+}
+
+[data-theme='dark'] .user-section { border-top-color: rgba(255, 255, 255, 0.08); }
+[data-theme='dark'] .user-info { color: #cbd5e1; }
+[data-theme='dark'] .user-info:hover { background: rgba(225, 29, 72, 0.16); }
+
+[data-theme='dark'] .auth-button,
+[data-theme='dark'] .theme-toggle {
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme='dark'] .auth-button:hover,
+[data-theme='dark'] .theme-toggle:hover {
+  background: rgba(225, 29, 72, 0.18);
+}
+
+/* —— 顶栏与搜索 —— */
+[data-theme='dark'] .topbar h1 { color: #f1f5f9; }
+[data-theme='dark'] .section-title { color: #8d9bb0; }
+
+[data-theme='dark'] .search-box {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme='dark'] .search-box input { color: #e4e9f1; }
+[data-theme='dark'] .search-box input::placeholder { color: #6b7789; }
+
+/* —— 当前播放 / 指标卡 / 歌单卡 —— */
+[data-theme='dark'] .now-playing {
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme='dark'] .metric-card,
+[data-theme='dark'] .playlist-card {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+[data-theme='dark'] .metric-card span,
+[data-theme='dark'] .playlist-card span,
+[data-theme='dark'] .playlist-card small { color: #8d9bb0; }
+
+[data-theme='dark'] .metric-card strong,
+[data-theme='dark'] .playlist-card strong { color: #f1f5f9; }
+
+[data-theme='dark'] .playlist-card.active,
+[data-theme='dark'] .playlist-card:hover { background: rgba(255, 255, 255, 0.09); }
+
+/* —— 歌曲表 —— */
+[data-theme='dark'] .song-row {
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme='dark'] .song-row:hover,
+[data-theme='dark'] .song-row.selected { background: rgba(225, 29, 72, 0.18); }
+
+[data-theme='dark'] .header-row { color: #7f8da1; background: transparent; }
+
+[data-theme='dark'] .cover-small span { color: #f8fafc; }
+
+[data-theme='dark'] .metadata-link { color: #f8a1b5; }
+[data-theme='dark'] .metadata-link:hover { color: #fda4af; }
+
+[data-theme='dark'] .status-text { color: #8d9bb0; }
+[data-theme='dark'] .status-text.warning { color: #fda4af; background: rgba(225, 29, 72, 0.18); }
+
+[data-theme='dark'] .ghost-button {
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme='dark'] .ghost-button:hover { background: rgba(225, 29, 72, 0.18); }
+
+/* —— 底部播放条 —— */
+[data-theme='dark'] .player-bar {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  background: rgba(16, 20, 26, 0.95);
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='dark'] .player-bar .mini-track strong { color: #e4e9f1; }
+[data-theme='dark'] .player-bar .mini-track small { color: #8d9bb0; }
+[data-theme='dark'] .progress-line { color: #8d9bb0; }
+
+[data-theme='dark'] .quality-switch { background: rgba(255, 255, 255, 0.08); }
+[data-theme='dark'] .quality-switch button { color: #9fadbf; }
+[data-theme='dark'] .quality-switch button.active { background: rgba(255, 255, 255, 0.92); color: #b91c3c; }
+
+[data-theme='dark'] .karaoke-toggle {
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .vocal-slider { color: #8d9bb0; }
+
+/* —— 弹窗 —— */
+[data-theme='dark'] .modal-backdrop { background: rgba(4, 6, 10, 0.72); }
+
+[data-theme='dark'] .modal-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #171b22;
+  color: #e4e9f1;
+}
+
+[data-theme='dark'] .modal-header h3 { color: #f1f5f9; }
+
+[data-theme='dark'] .auth-form input,
+[data-theme='dark'] .auth-form textarea,
+[data-theme='dark'] .auth-form select {
+  color: #e4e9f1;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme='dark'] .auth-form input::placeholder,
+[data-theme='dark'] .auth-form textarea::placeholder { color: #6b7789; }
+
+[data-theme='dark'] .playlist-menu {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #171b22;
+  color: #e4e9f1;
+}
+
+[data-theme='dark'] .playlist-menu-item { color: #cbd5e1; }
+[data-theme='dark'] .playlist-menu-item:hover { background: rgba(255, 255, 255, 0.07); }
+[data-theme='dark'] .playlist-menu-heading strong { color: #f1f5f9; }
+
+/* —— 首页推荐 —— */
+[data-theme='dark'] .home-greeting-title { color: #f1f5f9; }
+[data-theme='dark'] .home-greeting-sub { color: #8d9bb0; }
+
+[data-theme='dark'] .home-shortcut {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme='dark'] .home-shortcut:hover { background: rgba(255, 255, 255, 0.09); }
+[data-theme='dark'] .home-shortcut-label { color: #d7dee8; }
+
+[data-theme='dark'] .home-now {
+  border-color: rgba(225, 29, 72, 0.22);
+  background: linear-gradient(120deg, rgba(225, 29, 72, 0.16), rgba(99, 102, 241, 0.14));
+}
+
+[data-theme='dark'] .home-now:hover { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4); }
+[data-theme='dark'] .home-now-info h2 { color: #f1f5f9; }
+[data-theme='dark'] .home-now-meta { color: #8d9bb0; }
+
+[data-theme='dark'] .home-section-head h3 { color: #e4e9f1; }
+
+[data-theme='dark'] .home-song-card:hover { background: rgba(255, 255, 255, 0.08); }
+[data-theme='dark'] .home-card-meta strong { color: #e4e9f1; }
+[data-theme='dark'] .home-card-meta small { color: #8d9bb0; }
+[data-theme='dark'] .home-empty { color: #7f8da1; }
+[data-theme='dark'] .home-playlist-cover { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
+
+/* —— 管理后台 —— */
+[data-theme='dark'] .admin-tabs { background: rgba(255, 255, 255, 0.05); }
+[data-theme='dark'] .admin-tabs button { color: #9fadbf; }
+[data-theme='dark'] .admin-tabs button:hover { background: rgba(255, 255, 255, 0.07); }
+[data-theme='dark'] .admin-tabs button.active { color: #ffffff; background: rgba(225, 29, 72, 0.3); }
+
+[data-theme='dark'] .admin-song-search,
+[data-theme='dark'] .sort-direction {
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme='dark'] .admin-song-search input { color: #e4e9f1; }
+[data-theme='dark'] .admin-song-search input::placeholder { color: #6b7789; }
+
+[data-theme='dark'] .admin-song-row { background: transparent; }
+[data-theme='dark'] .admin-song-row:hover { background: rgba(255, 255, 255, 0.06) !important; }
+
+[data-theme='dark'] .branding-card,
+[data-theme='dark'] .audio-process-card,
+[data-theme='dark'] .batch-item,
+[data-theme='dark'] .profile-hero,
+[data-theme='dark'] .profile-edit-form,
+[data-theme='dark'] .profile-stat-card {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+[data-theme='dark'] .audio-process-stats article { background: rgba(255, 255, 255, 0.05); }
+[data-theme='dark'] .audio-process-stats span { color: #8d9bb0; }
+[data-theme='dark'] .audio-process-stats strong { color: #f1f5f9; }
+[data-theme='dark'] .audio-process-hint { color: #6b7789; }
+[data-theme='dark'] .audio-process-sub { color: #8d9bb0; }
+
+[data-theme='dark'] .file-drop {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme='dark'] .file-drop.has-file { border-color: rgba(255, 255, 255, 0.16); }
+
+[data-theme='dark'] .batch-fields input,
+[data-theme='dark'] .upload-field input,
+[data-theme='dark'] .upload-field select,
+[data-theme='dark'] .profile-field input,
+[data-theme='dark'] .profile-field textarea {
+  color: #e4e9f1;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme='dark'] .batch-count,
+[data-theme='dark'] .batch-item-meta,
+[data-theme='dark'] .metadata-hint,
+[data-theme='dark'] .duration-display { color: #8d9bb0; }
+
+/* —— 个人中心 —— */
+[data-theme='dark'] .profile-name,
+[data-theme='dark'] .profile-stat-card strong { color: #f1f5f9; }
+[data-theme='dark'] .profile-bio,
+[data-theme='dark'] .profile-meta,
+[data-theme='dark'] .profile-stat-card span { color: #8d9bb0; }
+
+/* —— 滚动条 —— */
+[data-theme='dark'] .content::-webkit-scrollbar,
+[data-theme='dark'] .sidebar::-webkit-scrollbar { width: 10px; }
+
+[data-theme='dark'] .content::-webkit-scrollbar-thumb,
+[data-theme='dark'] .sidebar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme='dark'] .content::-webkit-scrollbar-track,
+[data-theme='dark'] .sidebar::-webkit-scrollbar-track { background: transparent; }
+
+/* —— 补充：卡片/表单内部文字—— */
+[data-theme='dark'] .playlist-open { color: #cbd5e1; }
+[data-theme='dark'] .playlist-open strong { color: #f1f5f9; }
+[data-theme='dark'] .playlist-menu-heading { color: #f1f5f9; }
+[data-theme='dark'] .playlist-menu-song { color: #8d9bb0; }
+
+[data-theme='dark'] .file-drop { color: #cbd5e1; }
+[data-theme='dark'] .file-name { color: #e4e9f1; }
+[data-theme='dark'] .file-label { color: #8d9bb0; }
+[data-theme='dark'] .metadata-hint { color: #8d9bb0; }
+[data-theme='dark'] .edit-duration-hint { color: #8d9bb0; }
+[data-theme='dark'] .duration-display { color: #e4e9f1; }
+
+[data-theme='dark'] .batch-file-drop strong { color: #e4e9f1; }
+[data-theme='dark'] .batch-index { color: #cbd5e1; background: rgba(255, 255, 255, 0.08); }
+[data-theme='dark'] .batch-file-name { color: #e4e9f1; }
+[data-theme='dark'] .batch-fields label span { color: #8d9bb0; }
+[data-theme='dark'] .batch-item-meta { color: #8d9bb0; }
+
+[data-theme='dark'] .profile-display-name { color: #f1f5f9; }
+[data-theme='dark'] .profile-field label { color: #8d9bb0; }
+[data-theme='dark'] .profile-stat-card strong { color: #f1f5f9; }
+
+[data-theme='dark'] .sort-order-hint,
+[data-theme='dark'] .admin-sort-select span { color: #7f8da1; }
+
+[data-theme='dark'] .role-tag.user-role { color: #9fadbf; background: rgba(255, 255, 255, 0.08); }
+[data-theme='dark'] .self-tag { color: #8d9bb0; background: rgba(255, 255, 255, 0.07); }

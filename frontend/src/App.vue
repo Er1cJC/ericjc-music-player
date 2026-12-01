@@ -6,10 +6,12 @@ import {
   Library,
   LogIn,
   LogOut,
+  Moon,
   Plus,
   Save,
   Search,
   Shield,
+  Sun,
   User,
   X
 } from '@lucide/vue';
@@ -78,6 +80,19 @@ const errorMessage = ref('');
 // 替换为 Vue Router 的成本也很低。
 // ——————————————————————————————————————————————————————————————
 const activeView = ref<ViewKey>('discover');
+
+// 主题：light（暖色）/ dark（黑夜，默认）。用户选择写入 localStorage 记忆
+const theme = ref<'light' | 'dark'>(localStorage.getItem('musicPlayerTheme') === 'light' ? 'light' : 'dark');
+function applyTheme() {
+  document.documentElement.dataset.theme = theme.value;
+}
+function toggleTheme() {
+  theme.value = theme.value === 'light' ? 'dark' : 'light';
+  try { localStorage.setItem('musicPlayerTheme', theme.value); } catch {}
+  applyTheme();
+}
+// setup 阶段立即应用，避免首屏闪烁
+applyTheme();
 
 const authToken = ref<string | null>(localStorage.getItem('musicPlayerToken'));
 const authUser = ref<AuthUser | null>(null);
@@ -716,6 +731,11 @@ function cleanupLocalSongCache(songId: number) {
       </nav>
 
       <section class="user-section">
+        <button class="theme-toggle" type="button" :aria-label="theme === 'light' ? '切换到深色模式' : '切换到浅色模式'" @click="toggleTheme">
+          <Moon v-if="theme === 'light'" :size="18" />
+          <Sun v-else :size="18" />
+          <span>{{ theme === 'light' ? '深色模式' : '浅色模式' }}</span>
+        </button>
         <template v-if="authUser">
           <div class="user-info" role="button" tabindex="0" title="打开个人中心" @click="openProfile" @keydown.enter.self="openProfile">
             <span class="user-avatar" :class="{ 'has-avatar': !!authUser.avatarUrl }">

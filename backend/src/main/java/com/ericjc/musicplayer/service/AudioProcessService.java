@@ -200,7 +200,9 @@ public class AudioProcessService {
         }
     }
 
-    /** 转码缺失的 192k MP3 / FLAC 档位（已存在的跳过）。 */
+    /** 转码缺失的 192k MP3 / FLAC 档位（已存在的跳过）。
+     *  FLAC 只有无损源才生成：有损源（MP3/AAC 等）转 FLAC 属于假无损，文件变大而音质不变，
+     *  因此对有损源不生成 FLAC 档，前端也就不会显示“无损”选项。 */
     private void transcodeIfNeeded(Song song) {
         Path source = resolveUploadedFile(song.getAudioUrl());
         if (source == null || !Files.isRegularFile(source)) {
@@ -227,16 +229,38 @@ public class AudioProcessService {
             }
         }
 
-        if (song.getAudioUrlFlac() == null) {
-            try {
-                Path flac = audioDir.resolve(base + ".flac");
-                runFfmpeg(source, flac, "-codec:a", "flac");
-                song.setAudioUrlFlac("/uploads/audio/" + flac.getFileName());
-                songRepository.save(song);
-            } catch (Exception e) {
-                log.warn("歌曲 {} 转 FLAC 失败: {}", song.getId(), e.getMessage());
+        if (isLosslessSource(source)) {
+            if (song.getAudioUrlFlac() == null) {
+                try {
+                    Path flac = audioDir.resolve(base + ".flac");
+                    runFfmpeg(source, flac, "-codec:a", "flac");
+                    song.setAudioUrlFlac("/uploads/audio/" + flac.getFileName());
+                    songRepository.save(song);
+                } catch (Exception e) {
+                    log.warn("歌曲 {} 转 FLAC 失败: {}", song.getId(), e.getMessage());
+                }
             }
+        } else if (song.getAudioUrlFlac() != null) {
+            // 历史数据里可能已生成过假无损（有损源转 FLAC）：清理掉，避免误导用户
+            Path staleFlac = resolveUploadedFile(song.getAudioUrlFlac());
+            if (staleFlac != null) {
+                try {
+                    Files.deleteIfExists(staleFlac);
+                } catch (IOException ignored) {
+                }
+            }
+            song.setAudioUrlFlac(null);
+            songRepository.save(song);
+            log.info("歌曲 {} 源为有损格式，已移除 FLAC 档位", song.getId());
         }
+    }
+
+    /** 是否无损源格式：只有这些源才值得生成 FLAC 档位。 */
+    private static boolean isLosslessSource(Path source) {
+        String name = source.getFileName().toString().toLowerCase();
+        return name.endsWith(".flac") || name.endsWith(".wav") || name.endsWith(".ape")
+                || name.endsWith(".alac") || name.endsWith(".aiff") || name.endsWith(".aif")
+                || name.endsWith(".wv") || name.endsWith(".dsf") || name.endsWith(".dff");
     }
 
     /**

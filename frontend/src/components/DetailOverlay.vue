@@ -20,6 +20,7 @@ defineProps<{
   progress: number;
   volume: number;
   quality: 'standard' | 'lossless';
+  losslessAvailable: boolean;
   karaokeEnabled: boolean;
   karaokeAvailable: boolean;
   vocalVolume: number;
@@ -93,6 +94,7 @@ function handleMetadataKeydown(event: KeyboardEvent, field: 'title' | 'artist' |
           :progress="progress"
           :volume="volume"
           :quality="quality"
+          :lossless-available="losslessAvailable"
           :karaoke-enabled="karaokeEnabled"
           :karaoke-available="karaokeAvailable"
           :vocal-volume="vocalVolume"

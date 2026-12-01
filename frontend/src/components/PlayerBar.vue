@@ -18,6 +18,8 @@ const props = withDefaults(defineProps<{
   volume: number;
   variant?: 'main' | 'detail';
   quality: 'standard' | 'lossless';
+  /** 当前歌曲是否提供真正的无损档（无损源才生成 FLAC） */
+  losslessAvailable: boolean;
   karaokeEnabled: boolean;
   karaokeAvailable: boolean;
   vocalVolume: number;
@@ -107,7 +109,13 @@ function hideBrokenImage(e: Event) {
       <div class="audio-extras">
         <div class="quality-switch" role="group" aria-label="音质选择">
           <button type="button" :class="{ active: quality === 'standard' }" title="标准音质 192kbps MP3" @click="emit('update:quality', 'standard')">192K</button>
-          <button type="button" :class="{ active: quality === 'lossless' }" title="无损音质 FLAC" @click="emit('update:quality', 'lossless')">无损</button>
+          <button
+            type="button"
+            :class="{ active: quality === 'lossless' }"
+            :disabled="!losslessAvailable"
+            :title="losslessAvailable ? '无损音质 FLAC' : '该歌曲没有无损版本（音源本身为有损格式）'"
+            @click="emit('update:quality', 'lossless')"
+          >无损</button>
         </div>
         <button
           class="karaoke-toggle"

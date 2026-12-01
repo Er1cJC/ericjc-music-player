@@ -189,15 +189,26 @@ const karaokeActive = computed(() =>
 );
 const karaokeAvailable = computed(() => !!currentSong.value?.vocalsUrl && !!currentSong.value?.instrumentalUrl);
 
+/** 当前歌曲是否提供真正的无损档（只有无损源才会生成 FLAC，有损源不生成假无损） */
+const losslessAvailable = computed(() => !!currentSong.value?.audioUrlFlac);
+
 /**
- * 主播放源：K歌模式下主轨播放伴奏；否则按音质档位选择，
+ * 实际生效音质：用户选了“无损”但当前歌曲没有 FLAC 档时自动回落 192k，
+ * 界面也显示 192K——不把有损音源伪装成无损。
+ */
+const effectiveQuality = computed<'standard' | 'lossless'>(() =>
+  quality.value === 'lossless' && losslessAvailable.value ? 'lossless' : 'standard'
+);
+
+/**
+ * 主播放源：K歌模式下主轨播放伴奏；否则按实际生效音质档位选择，
  * 档位文件缺失时回退到原始音频，保证任何歌曲都可播放。
  */
 const mainAudioSrc = computed(() => {
   const s = currentSong.value;
   if (!s) return '';
   if (karaokeActive.value) return s.instrumentalUrl || '';
-  if (quality.value === 'lossless') return s.audioUrlFlac || s.audioUrl;
+  if (effectiveQuality.value === 'lossless') return s.audioUrlFlac || s.audioUrl;
   return s.audioUrlMp3 || s.audioUrl;
 });
 
@@ -876,7 +887,8 @@ function cleanupLocalSongCache(songId: number) {
       :duration-time="durationTime"
       v-model:progress="progress"
       v-model:volume="volume"
-      :quality="quality"
+      :quality="effectiveQuality"
+      :lossless-available="losslessAvailable"
       :karaoke-enabled="karaokeEnabled"
       :karaoke-available="karaokeAvailable"
       v-model:vocal-volume="vocalVolume"
@@ -901,7 +913,8 @@ function cleanupLocalSongCache(songId: number) {
       :duration-time="durationTime"
       v-model:progress="progress"
       v-model:volume="volume"
-      :quality="quality"
+      :quality="effectiveQuality"
+      :lossless-available="losslessAvailable"
       :karaoke-enabled="karaokeEnabled"
       :karaoke-available="karaokeAvailable"
       v-model:vocal-volume="vocalVolume"
